@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <!-- 2026-12-08a（棚卸し B2）: 読み込んでよい先を決める。足すのは使っている所だけ（Google のログイン部品・窓口・pdf.js 4.10.38・Google Fonts）。印刷・別タブの PDF は blob -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src 'self' blob: https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>レシピの本棚 - 関東事業部</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
@@ -1492,7 +1494,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-11-26c ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-08a ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1967,7 +1969,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-11-26c"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-08a"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
@@ -2824,7 +2826,7 @@
        ・「← ひとつ前に戻る」「↑ はじめへ」を上の帯にいつも出す。移るときは滑らせて、着いた見出しを光らせる
        ========================================================= */
     var GUIDE_NAME = 'レシピの本棚利用ガイド';
-    var GUIDE_ASSET_VER = 'recipe-web-2026-11-26c';   // guide-img/figs.js を読み直す印（画面の版と同じ）
+    var GUIDE_ASSET_VER = 'recipe-web-2026-12-08a';   // guide-img/figs.js を読み直す印（画面の版と同じ）
     var GUIDE_READERS = { store: '店舗向け', hq: '本部向け', admin: '本部・管理者向け' };
     // 図解（写真でない図）。流れの箱の絵は、並びの順に1つずつ
     var GUIDE_FLOWS = { 'flow-daily': ['🔔', '📋', '📥', '✅'], 'flow-garoon': ['📋', '🔎', '🔐', '🗂', '✅'], 'flow-sync': ['📋', '⇄', '📤', '✋', '↩'], 'flow-alerts': ['📄', '⚑', '◇', '🕰', '🛠'], 'flow-old': ['🔖', '▸', '✅'] };
@@ -4168,7 +4170,7 @@
       if (msg) { msg.remove(); }
       
       if (recipe.FileId) {
-        loadPdf(recipe.FileId);
+        loadPdf(recipe.FileId, recipe.RecipeId);
       } else {
         pdfDoc = null;
         canvas.style.display = 'none';
@@ -4237,7 +4239,8 @@
     var canvas = document.getElementById('pdf-canvas');
     var ctx = canvas.getContext('2d');
 
-    function loadPdf(fileId) {
+    /** 2026-12-08a: 窓口へは1件の目印（rid）を送る（窓口が本棚の今の行から PDF を引く）。目印の無い古い行だけ FileId */
+    function loadPdf(fileId, rid) {
       console.log("loadPdf fetching base64 for fileId:", fileId);
       var loadingEl = document.getElementById('pdf-loading');
       var canvasEl = document.getElementById('pdf-canvas');
@@ -4251,7 +4254,7 @@
       activePdfBlob = null;
       activePdfBlobFileId = '';
 
-      gsCall('getPdfBase64', fileId)
+      gsCall('getPdfBase64', rid || fileId)
         .then(function(base64Data) {
           var bin = atob(base64Data);
           var bytes = new Uint8Array(bin.length);
@@ -4598,20 +4601,22 @@
 
       // 届いたPDFは1回だけ読む（確定待ちは窓口の返事に入っている）。今の登録のPDFは、相手が変わったときだけ読み直す
       if (oldChanged) { cmp_.docs.old = null; cmp_.blobs.old = null; cmp_.want.old = ''; cmp_.rend.old = null; cmp_.hits = {}; cmp_.scanSeq++; }
-      if (old && !cmp_.docs.old) cmpLoad_('old', old.FileId, item.oldPdf && String(item.oldPdf.rid || item.oldPdf.code) === oldCode ? item.oldPdf.base64 : '', oldCode);
-      if (!cmp_.docs.neu) cmpLoad_('neu', item.pendingId, item.pdf || '', '');
+      if (old && !cmp_.docs.old) cmpLoad_('old', old.FileId ? (old.RecipeId || old.FileId) : '', item.oldPdf && String(item.oldPdf.rid || item.oldPdf.code) === oldCode ? item.oldPdf.base64 : '', oldCode);
+      if (!cmp_.docs.neu) cmpLoad_('neu', item.pendingId ? { pending: item.pendingId } : '', item.pdf || '', '');
       cmpDrawAll_();
       rbSpy_(document.getElementById('similar-main'));
     }
 
     /** PDF を読む（中身が手元にあればそれを使う＝窓口へもう1往復しない）。今の登録の指紋が窓口から来ていなければ、ここで取る */
-    function cmpLoad_(side, fileId, b64, code) {
+    // 2026-12-08a: ref＝今の登録は1件の目印（rid）／届いた版は { pending: 確定待ちの番号 }（窓口が、本棚・確定待ちにある PDF だけ返す）
+    function cmpLoad_(side, ref, b64, code) {
       var seq = cmp_.seq;
-      var key = String(b64 ? 'b64:' + side + ':' + (code || cmp_.item.pendingId) : fileId || '');
+      var refKey = (ref && typeof ref === 'object') ? (ref.pending ? 'pending:' + ref.pending : '') : String(ref || '');
+      var key = String(b64 ? 'b64:' + side + ':' + (code || cmp_.item.pendingId) : refKey);
       if (!key) { cmpStatus_(side, 'PDFがありません'); return; }
       if (cmp_.want[side] === key) return;                    // 同じものを読み込み中なら重ねて読まない
       cmp_.want[side] = key;
-      (b64 ? Promise.resolve(b64) : gsCall('getPdfBase64', fileId)).then(function (data) {
+      (b64 ? Promise.resolve(b64) : gsCall('getPdfBase64', ref)).then(function (data) {
         var bytes = b64ToBytes_(data);
         var blob = new Blob([bytes], { type: 'application/pdf' });
         var shaP = (side === 'old' && code && !(cmp_.item.compare && cmp_.item.compare[code] && cmp_.item.compare[code].oldSha)) ? sha256Hex_(bytes.slice()) : Promise.resolve('');
@@ -5048,8 +5053,11 @@
         return 'hold';
       }
       if (decision.action === 'skip') {
-        await gsCall('discardPending', analyzed.pendingId);
-        upLog_(statusEl, '－ 「' + analyzed.fileName + '」は登録しませんでした。', 'var(--text-muted)');
+        var dres = await gsCall('discardPending', analyzed.pendingId);
+        // 2026-12-08a: 別の画面で先に登録・不要が済んでいた＝窓口は何もしていない（登録した PDF をごみ箱へ入れない）
+        upLog_(statusEl, (dres && dres.already)
+          ? '－ 「' + analyzed.fileName + '」はもう確定待ちにありません（登録か不要が済んでいます）。何もしていません。'
+          : '－ 「' + analyzed.fileName + '」は登録しませんでした。', 'var(--text-muted)');
         return 'skip';
       }
 
@@ -5312,10 +5320,16 @@
           (rest ? '（あと約' + (rest > 90 ? Math.ceil(rest / 60) + '分' : rest + '秒') + '）' : '');
         try {
           if (job.kind === 'drop') {
-            await gsCall('discardPending', it.id);
-            dropped++;
+            var dres = await gsCall('discardPending', it.id);
             delete pendingChoice_[it.id];
-            resultEl.appendChild(bulkRow_('－ 不要', 'var(--text-muted)', it.name));
+            if (dres && dres.already) {
+              // 2026-12-08a: 別の画面で先に済んでいた＝窓口は何もしていない
+              already++;
+              resultEl.appendChild(bulkRow_('－ 済み', 'var(--text-muted)', it.name + '（もう確定待ちにありません。何もしていません）'));
+            } else {
+              dropped++;
+              resultEl.appendChild(bulkRow_('－ 不要', 'var(--text-muted)', it.name));
+            }
           } else {
             // 2026-11-19b: {content:true}＝中身も変わっていたら中身ごと差し替える（ガルーンが正）。決めるのは窓口（比べ直す）
             var res = await gsCall('autoCommitPending', it.id, { content: true });
