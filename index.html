@@ -37,6 +37,8 @@
   <!-- Google Fonts (Outfit & Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
+  <script src="mitsubachi.js?v=0.4.1" defer></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
   
   <style>
@@ -923,7 +925,7 @@
     }
   /* ── レシピの本棚利用ガイド（全システム共通の標準レイアウト・principles_userguide_standard_layout）──
      既定形: 左=目次(sticky)／右=本文。本文スクロールで目次をハイライト(scroll-spy)、目次クリックで本文へスクロール。
-     本文の原本は GAS の Guide.html（ログインの内側）。写真と番号の丸は guide-img/（作り物のデータ）。 */
+     本文の原本は GAS の Guide.html（ログインの内側）。写真と番号の丸も GAS の GuideImg.html（作り物のデータ・12-18a から）。 */
   #guide{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1200;display:flex;align-items:center;justify-content:center;padding:16px;}
   #guide .gcard{background:var(--bg-secondary);border-radius:14px;width:100%;max-width:1040px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.28);overflow:hidden;}
   #guide .ghead{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border-color);flex:none;}
@@ -969,6 +971,12 @@
   #guide .gshot-frame{position:relative;width:100%;max-width:var(--gw);border:1px solid var(--border-color);border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.06);background:#fff;}
   #guide .gshot.is-zoom .gshot-frame{width:var(--gw);max-width:none;}
   #guide .gshot-frame img{display:block;width:100%;height:auto;}
+  /* 12-18a: 写真は窓口から届く。届くまでは枠の大きさだけ取り（本文が動かない）、写真と丸と枠の線は隠す */
+  #guide .gshot-frame:not(.ok){background:#f1f5f9;}
+  #guide .gshot-frame:not(.ok) img, #guide .gshot-frame:not(.ok) .gmark, #guide .gshot-frame:not(.ok) .gbox{visibility:hidden;}
+  #guide .gshot-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;}
+  #guide .gshot-frame.ok .gshot-wait{display:none;}
+  #guide .gload{min-height:240px;}
   #guide .gbox{position:absolute;border:2px solid rgba(234,88,12,.85);border-radius:6px;pointer-events:none;}
   #guide .gnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#ea580c;color:#fff;font-size:12px;font-weight:800;line-height:1;flex:none;}
   #guide .gmark{position:absolute;box-shadow:0 0 0 2px #fff;cursor:pointer;}
@@ -1494,7 +1502,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-08a ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-18a ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1546,7 +1554,7 @@
   </div>
 
   <!-- レシピの本棚利用ガイドは openGuide / renderGuide_ が #guide 要素を body 直下に生成して描画する。
-       本文は GAS の Guide.html（getGuide）。写真と番号の丸は guide-img/figs.js。 -->
+       本文と写真・番号の丸は GAS（Guide.html・GuideImg.html／getGuide・getGuideImg）。公開の側には置かない。 -->
 
   <!-- ⚙️ データ管理（本部だけ）。2026-11-18a: 左の目次・上の帯に「← 戻る」「↑ TOP」「利用ガイド」・PC の横幅を使う -->
   <div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -1969,7 +1977,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-12-08a"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-18a"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
@@ -2045,8 +2053,8 @@
       appSession = (o && Date.now() <= o.e - 60000) ? o : null;
       return appSession;
     }
-    function saveSession_(o) { appSession = o; try { localStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) {} }
-    function clearSession_() { appSession = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+    function saveSession_(o) { if (appSession && o && appSession.email !== o.email) gimgClear_(); appSession = o; try { localStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) {} }
+    function clearSession_() { gimgClear_(); appSession = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 
     /** 窓口の版を画面の左上に出す（貼り直しが効いたかを、画面で確かめる） */
     function noteApiBuild_(b) {
@@ -2055,7 +2063,7 @@
     }
 
     /** 窓口へ送る（返事は JSON）。giveUpMs を渡したときは、その時間で待つのをやめる（ログインの確かめだけ。AI の読み取りなど長い操作には付けない） */
-    function postGas_(body, giveUpMs) {
+    function postGas_(body, giveUpMs, gate) {
       var ctl = (giveUpMs && typeof AbortController === "function") ? new AbortController() : null;
       var timer = ctl ? setTimeout(function () { ctl.abort(); }, giveUpMs) : 0;
       return fetch(CONFIG.GAS_URL, {
@@ -2066,7 +2074,7 @@
         signal: ctl ? ctl.signal : undefined
       }).then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
+        return gate ? gate.then(function () { return res.json(); }) : res.json();   // gate: 返事を読むのを、その約束が済むまで待つ（ガイドの写真の残りだけ）
       }, function (e) {
         if (ctl && ctl.signal.aborted) throw new Error(Math.round(giveUpMs / 1000) + "秒たっても返事がありません。通信を確かめて、もう一度「Google でログイン」を押してください。");
         throw e;
@@ -2091,16 +2099,23 @@
       if (!GAS_READY) return Promise.reject(new Error("接続先（GAS_URL）が未設定です。管理者にご連絡ください。"));
       return callWithSession_(fn, args, true);
     }
-    function callWithSession_(fn, args, canRetry) {
+    /** gsCall と同じ。ただし返事を読むのは gate が済んでから（頼むのは今すぐ＝往復は並んで走る） */
+    function gsCallAfter_(gate, fn) {
+      var args = Array.prototype.slice.call(arguments, 2);
+      if (LOCAL_MOCK) return gate.then(function () { return mockCall_(fn, args); });
+      if (!GAS_READY) return Promise.reject(new Error("接続先（GAS_URL）が未設定です。管理者にご連絡ください。"));
+      return callWithSession_(fn, args, true, gate);
+    }
+    function callWithSession_(fn, args, canRetry, gate) {
       var s = currentSession_();
       if (!s) { clearSession_(); return Promise.reject(sessionExpired_()); }   // 期限の切れた札は端末に残さない（別のタブで入り直した新しい札なら、上で拾えている）
       var sent = s.t;
-      return postGas_({ action: fn, args: args, session: sent }).then(function (json) {
+      return postGas_({ action: fn, args: args, session: sent }, 0, gate).then(function (json) {
         if (json && json.build) noteApiBuild_(json.build);
         if (json && json.code === "SESSION") {
           var now = currentSession_();
           // 返事を待つ間に入り直していた: 新しい札で1回だけ送り直す（窓口は、札を確かめる前には何もしていない）
-          if (now && now.t !== sent && canRetry) return callWithSession_(fn, args, false);
+          if (now && now.t !== sent && canRetry) return callWithSession_(fn, args, false, gate);
           if (!now || now.t === sent) clearSession_();
           throw sessionExpired_();
         }
@@ -2294,6 +2309,12 @@
               return resolve('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA1OTUgODQyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NyA+PgpzdHJlYW0KQlQgL0YxIDM2IFRmIDEwMCA3MDAgVGQgKE1PQ0sgUkVDSVBFIFBERikgVGogRVQKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYSA+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAowMDAwMDAwMjQxIDAwMDAwIG4gCjAwMDAwMDAzMzggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA2IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo0MDgKJSVFT0YK');   // 試験用の1ページPDF
             case 'getThumbnailsBatch':
               return resolve({});
+            case 'getGuideImg':
+              return resolve(gimgLocalFile_().then(function(L) {
+                var ask = (args[0] === 'rest1' || args[0] === 'rest2') ? Object.keys(L.imgs) : (Array.isArray(args[0]) ? args[0].slice(0, 8) : []), out = { imgs: {}, later: [] };
+                ask.forEach(function(nm) { if (typeof nm === 'string' && gHas_(L.imgs, nm) && gHas_(GIMG.meta, nm)) out.imgs[nm] = L.imgs[nm]; });
+                return out;
+              }));
             case 'getGuide':
               // 同じフォルダの Guide.html を読み、GAS と同じ加工をする。
               // **本文を二重に持たない**ので、手元でも本番と同じ文面を検証できる。
@@ -2301,7 +2322,11 @@
                 fetch('Guide.html').then(function(r) { return r.text(); }).then(function(html) {
                   html = html.replace(/<!--[\s\S]*?-->/g, '');
                   if (!isAdmin) html = html.replace(/<section[^>]*data-role="editor"[\s\S]*?<\/section>/g, '').replace(/<section[^>]*data-role="admin"[\s\S]*?<\/section>/g, '');
-                  return { html: html, build: 'local-mock', reader: isAdmin ? 'admin' : 'store' };   // 手元の検証は管理者として見る
+                  return gimgLocalFile_().then(function(L) {
+                    var shots = {}, imgs = {}, used = 0, re = /data-fig="([a-z0-9-]{1,40})"/g, m2;
+                    while ((m2 = re.exec(html))) { var nm = m2[1]; if (gHas_(L.meta, nm) && !shots[nm]) { shots[nm] = L.meta[nm]; if (used < 120000 && L.imgs[nm]) { imgs[nm] = L.imgs[nm]; used += L.imgs[nm].length; } } }
+                    return { html: html, build: 'local-mock', reader: isAdmin ? 'admin' : 'store', shots: shots, imgs: imgs };   // 手元の検証は管理者として見る
+                  });
                 })
               );
             case 'listPending':
@@ -2820,13 +2845,13 @@
     /* =========================================================
        レシピの本棚利用ガイド（2026-11-12b 作り直し・標準レイアウト: 左に目次＋右に本文・双方向に連動）
        ・本文の原本は GAS の Guide.html。ログインを通った人にだけ届き、読む人（店舗・本部・管理者）で節を出し分けるのは窓口
-       ・写真と番号の丸の位置は、この画面の側の guide-img/figs.js（作り物のデータで撮った物・tests/guide_shots.js が作る）。
+       ・写真と番号の丸の位置も窓口から（GuideImg.html＝作り物のデータで撮った物。tests/guide_shots.js → tools/guide_img/make_guide_img.js が作る）。
+         その人に届けた節の写真だけが届く。開くときは本文と一緒にはじめの写真・同時に残りを2本。描くのは節が近づいたとき。2回目からはログインの間だけ覚える
          図解（流れの箱）はここで描く。節に data-fig があれば、その図を出し、番号つきの並び（ol.gsteps）と丸を結ぶ
        ・本部・管理者には「本部向け／店舗向け」の切り替え（店の人が見る形を、窓口を呼ばずに見られる）
        ・「← ひとつ前に戻る」「↑ はじめへ」を上の帯にいつも出す。移るときは滑らせて、着いた見出しを光らせる
        ========================================================= */
     var GUIDE_NAME = 'レシピの本棚利用ガイド';
-    var GUIDE_ASSET_VER = 'recipe-web-2026-12-08a';   // guide-img/figs.js を読み直す印（画面の版と同じ）
     var GUIDE_READERS = { store: '店舗向け', hq: '本部向け', admin: '本部・管理者向け' };
     // 図解（写真でない図）。流れの箱の絵は、並びの順に1つずつ
     var GUIDE_FLOWS = { 'flow-daily': ['🔔', '📋', '📥', '✅'], 'flow-garoon': ['📋', '🔎', '🔐', '🗂', '✅'], 'flow-sync': ['📋', '⇄', '📤', '✋', '↩'], 'flow-alerts': ['📄', '⚑', '◇', '🕰', '🛠'], 'flow-old': ['🔖', '▸', '✅'] };
@@ -2834,7 +2859,244 @@
     var _gForce = null;     // 目次で押した見出し（利用者が自分で送るまで優先）
     var _gAnim = null;
     var _gBack = [];        // ひとつ前に戻るための、移る前の位置（本文の送り）
-    var _figsLoading = null;
+    /* ── 利用ガイドの写真（12-18a）── 窓口（getGuide・getGuideImg）から。名前は決まりの形だけ・覚えは「名前@中身の印」 */
+    var GIMG = { meta: {}, mem: {}, fly: {}, none: {}, fail: {}, restP: null, run: 0, gen: 0, io: null, vis: null, ssT: 0, key: '', first: [], paint: null, paintOpen: null };
+    var GIMG_SS = 'recipe_gimg_v1', GIMG_NAME = /^[a-z0-9-]{1,40}$/, GIMG_B64 = /^[A-Za-z0-9+\/]+=*$/, GIMG_MIMES = { 'image/png': 1, 'image/webp': 1, 'image/jpeg': 1 };
+    var GPRE = { p: null, key: '' };   // 押す前に頼んだ本文（同じ人なら、押したときにそれを待つ）
+    var _gLoadBee = null;
+    function gHas_(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+    /** 窓口から来た写真の一覧を、決まりの形の物だけにする（名前・大きさ・字の数・種類・印・丸の位置） */
+    function gimgMeta_(x) {
+      var out = {};
+      if (!x || typeof x !== 'object') return out;
+      Object.keys(x).forEach(function(n) {
+        var m = x[n]; if (!GIMG_NAME.test(n) || !m || typeof m !== 'object') return;
+        var w = +m.w, h = +m.h, len = +m.n;
+        if (!(w > 0 && w < 10000 && h > 0 && h < 10000 && len > 0 && Math.floor(len) === len) || !gHas_(GIMG_MIMES, m.mime) || !/^[0-9a-f]{8}$/.test(String(m.v))) return;
+        out[n] = { name: n, w: w, h: h, n: len, v: String(m.v), mime: m.mime, alt: String(m.alt || ''),
+          marks: Array.isArray(m.marks) ? m.marks.filter(function(p) { return Array.isArray(p) && p.length === 6 && p.every(function(v) { return isFinite(v); }); }).map(function(p) { return p.map(Number); }) : [] };
+      });
+      return out;
+    }
+    /** ログインの札の印（札そのものは覚えに書かない）。札が替わったら前の覚えは使わない */
+    function gimgAcct_() {
+      if (LOCAL_MOCK) return 'local';
+      var s = currentSession_(); if (!s || !s.t) return '';
+      var h = 2166136261; for (var i = 0; i < s.t.length; i++) { h ^= s.t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      return h.toString(16) + ':' + s.t.length;
+    }
+    function gimgKey_(n) { var m = GIMG.meta[n]; return m ? n + '@' + m.v : ''; }
+    function gimgHas_(n) { var k = gimgKey_(n); return !!k && gHas_(GIMG.mem, k); }
+    function gimgPut_(n, b) {
+      var m = GIMG.meta[n];
+      if (!m || typeof b !== 'string' || b.length !== m.n || !GIMG_B64.test(b)) return false;
+      GIMG.mem[gimgKey_(n)] = b; return true;
+    }
+    function gimgSsLoad_() {
+      var o = null, a = gimgAcct_();
+      try { o = JSON.parse(sessionStorage.getItem(GIMG_SS) || 'null'); } catch (e) { o = null; }
+      if (!o || !a || o.a !== a || !o.d || typeof o.d !== 'object') { if (o) { try { sessionStorage.removeItem(GIMG_SS); } catch (e) {} } return null; }
+      return o;
+    }
+    /** 覚え（このタブ・ログインの間だけ）から、写真を手元へ戻す */
+    function gimgRestore_() {
+      var o = gimgSsLoad_(); if (!o) return;
+      Object.keys(o.d).forEach(function(k) { var b = o.d[k]; if (/^[a-z0-9-]{1,40}@[0-9a-f]{8}$/.test(k) && typeof b === 'string' && GIMG_B64.test(b) && !gHas_(GIMG.mem, k)) GIMG.mem[k] = b; });
+    }
+    function gimgSsSaveSoon_() {
+      clearTimeout(GIMG.ssT);
+      GIMG.ssT = setTimeout(function() {
+        var go = function() {
+          var a = gimgAcct_(); if (!a) return;
+          var m = {}; m[GIMG.key] = Object.keys(GIMG.meta).map(gimgKey_);
+          try { sessionStorage.setItem(GIMG_SS, JSON.stringify({ a: a, d: GIMG.mem, m: m })); } catch (e) { try { sessionStorage.removeItem(GIMG_SS); } catch (e2) {} }
+        };
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else go();
+      }, 700);
+    }
+    /** ログアウト・アカウントが替わったとき: 覚えた写真を捨てる（手元とタブの覚えの両方） */
+    function gimgClear_() {
+      GIMG.mem = {}; GIMG.meta = {}; GIMG.none = {}; GIMG.fail = {}; GIMG.fly = {}; GIMG.restP = null; GIMG.gen++; GIMG.key = ''; GIMG.first = [];
+      GPRE.p = null; GPRE.key = '';
+      clearTimeout(GIMG.ssT);
+      if (GIMG.paintOpen) { GIMG.paintOpen(); } GIMG.paintOpen = null; GIMG.paint = null;
+      try { sessionStorage.removeItem(GIMG_SS); } catch (e) {}
+    }
+    /** 本文が画面に出るまで閉じている約束（残りの写真の返事は、これが開いてから読む） */
+    function gimgPaintGate_() { var r = null; GIMG.paint = new Promise(function(res) { r = res; }); GIMG.paintOpen = r; }
+    /** 本文を描いたら、画面に出た後（次の描きの後）に開く */
+    function gimgPaintOpen_() {
+      var r = GIMG.paintOpen; if (!r) return; GIMG.paintOpen = null;
+      var go = function() { setTimeout(r, 0); };
+      if (window.requestAnimationFrame && document.visibilityState !== 'hidden') requestAnimationFrame(go); else go();
+    }
+    /** 窓口へ写真を頼む（読むだけ＝30 秒で打ち切る）。gate を渡すと、返事を読むのはそれが開いてから */
+    function gimgCall_(arg, gate) {
+      return new Promise(function(resolve, reject) {
+        var t = setTimeout(function() { reject(new Error('30秒たっても返事がありません。通信を確かめて、もう一度押してください。')); }, 30000);
+        (gate ? gsCallAfter_(gate, 'getGuideImg', arg) : gsCall('getGuideImg', arg)).then(function(r) { clearTimeout(t); resolve(r); }, function(e) { clearTimeout(t); reject(e); });
+      });
+    }
+    /** 本文（と、はじめの写真）を頼む。押す前に頼んだ物があれば、それを待つ */
+    function guideFetch_(key) {
+      if (_guideCache && _guideCache.key === key) return Promise.resolve(_guideCache.data);
+      if (GPRE.p && GPRE.key === key) return GPRE.p;
+      gimgRestore_();
+      var gen = GIMG.gen;
+      var p = gsCall('getGuide').then(function(g) {
+        if (gen !== GIMG.gen) throw new Error('ログインが替わりました。もう一度 開いてください。');
+        GIMG.meta = gimgMeta_(g && g.shots); GIMG.key = key; GIMG.none = {}; GIMG.fail = {};
+        var im = (g && g.imgs) || {}; GIMG.first = Object.keys(im).filter(function(n) { return gimgPut_(n, im[n]); });
+        _guideCache = { key: key, data: g };
+        if (GPRE.p === p) GPRE.p = null;
+        if (Object.keys(im).length) gimgSsSaveSoon_();
+        return g;
+      });
+      GPRE.p = p; GPRE.key = key;
+      p.catch(function() { if (GPRE.p === p) GPRE.p = null; });
+      return p;
+    }
+    /** 残りの写真（はじめの写真の次から）を、本文と同時に前と後ろの2本で頼む。前に受け取った写真が覚えに全部あれば頼まない */
+    function gimgRest_(key, p) {
+      if (GIMG.restP) return;
+      if (_guideCache && _guideCache.key === key && Object.keys(GIMG.meta).every(function(n) { return gimgHas_(n) || gHas_(GIMG.none, n); })) return;
+      var o = gimgSsLoad_(), ks = o && o.m && o.m[key];
+      if (Array.isArray(ks) && ks.length && ks.every(function(k) { return gHas_(GIMG.mem, k); })) return;
+      var gen = GIMG.gen;
+      var part = function(k) {
+        return Promise.all([gimgCall_(k, GIMG.paint), p]).then(function(r) { if (gen === GIMG.gen && GIMG.key === key) gimgTake_(r[0]); }).catch(function() {});
+      };
+      var fin = function() { if (GIMG.restP === rp) GIMG.restP = null; gimgIdle_(); };
+      var rp = Promise.all([part('rest1'), part('rest2')]).then(fin, fin);
+      GIMG.restP = rp;
+    }
+    /** 届いた写真を覚えて出す。頼んだのに返らなかった写真（届けていない節・欠けた写真）は、図なしで言葉だけにする */
+    function gimgTake_(r, asked) {
+      var im = (r && r.imgs) || {}, later = Array.isArray(r && r.later) ? r.later.filter(function(n) { return typeof n === 'string' && GIMG.meta[n]; }) : [];
+      Object.keys(im).forEach(function(n) { if (gimgPut_(n, im[n])) { delete GIMG.fail[n]; gimgShow_(n); } });
+      (asked || []).forEach(function(n) { if (!gimgHas_(n) && later.indexOf(n) < 0) { GIMG.none[n] = 1; gimgGone_(n); } });
+      gimgSsSaveSoon_();
+      gimgIdle_();
+    }
+    function gimgAsk_(names) {
+      var gen = GIMG.gen, key = GIMG.key;
+      names.forEach(function(n) { GIMG.fly[n] = 1; });
+      var done = function() { names.forEach(function(n) { delete GIMG.fly[n]; }); return gen === GIMG.gen && key === GIMG.key; };
+      return gimgCall_(names).then(function(r) { if (done()) gimgTake_(r, names); }, function(e) {
+        if (!done()) return;
+        names.forEach(function(n) { GIMG.fail[n] = e; gimgFailShow_(n); });
+      });
+    }
+    /** 要る写真を頼む（節が近づいた・目次にさわった・押した）。残りの写真を頼んでいる間は、届くのを待ってから（同じ写真を2回頼まない） */
+    function gimgNeed_(names) {
+      if (GIMG.restP) { GIMG.restP.then(function() { gimgNeed_(names); }); return; }
+      var seen = {}, ask = names.filter(function(n) {
+        if (seen[n] || !GIMG.meta[n] || gimgHas_(n) || GIMG.fly[n] || GIMG.none[n] || gHas_(GIMG.fail, n)) return false;
+        seen[n] = 1; return true;
+      });
+      for (var i = 0; i < ask.length; i += 8) gimgAsk_(ask.slice(i, i + 8));
+    }
+    /** 残りの写真は、手が空いたら上から8枚ずつ（ガイドを閉じたら止める） */
+    function gimgIdle_() {
+      if (GIMG.run || GIMG.restP || !document.querySelector('#guide:not([hidden]) .gbody')) return;
+      var left = function() { return Object.keys(GIMG.meta).filter(function(n) { return !gimgHas_(n) && !GIMG.fly[n] && !GIMG.none[n] && !gHas_(GIMG.fail, n); }); };
+      if (!left().length) return;
+      GIMG.run = 1;
+      var go = function() {
+        var b = document.querySelector('#guide:not([hidden]) .gbody') ? left().slice(0, 8) : [];
+        if (!b.length) { GIMG.run = 0; return; }
+        gimgAsk_(b).then(function() { GIMG.run = 0; gimgIdle_(); });
+      };
+      if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 600 }); else setTimeout(go, 150);
+    }
+    function gimgFrames_(n) { return [].slice.call(document.querySelectorAll('#guide .gshot-frame[data-shot="' + n + '"]')); }
+    function gimgBeeEnd_(host) { if (host && host._bee) { try { host._bee.end(); } catch (e) {} host._bee = null; } }
+    /** 写真を枠に入れる（data: の字で）。入れるのは近づいた枠だけ（開いた直後に全部の写真を描かない）。入ったら丸を出し、待ちのハチを止める */
+    function gimgShow_(n) {
+      var m = GIMG.meta[n], b = m && GIMG.mem[gimgKey_(n)];
+      if (!b) return false;
+      if (b.length !== m.n || !GIMG_B64.test(b)) { delete GIMG.mem[gimgKey_(n)]; return false; }
+      gimgFrames_(n).forEach(function(fr) {
+        if (fr.classList.contains('ok') || fr._src || !fr._near) return;
+        var img = fr.querySelector('img'); if (!img) return;
+        fr._src = 1;
+        img.onload = function() { fr.classList.add('ok'); var w = fr.querySelector('.gshot-wait'); gimgBeeEnd_(w); if (w) w.textContent = ''; if (GIMG.io) { GIMG.io.unobserve(fr); GIMG.vis.unobserve(fr); } };
+        img.onerror = function() { fr._src = 0; delete GIMG.mem[gimgKey_(n)]; GIMG.none[n] = 1; gimgGone_(n); };
+        img.src = 'data:' + m.mime + ';base64,' + b;
+      });
+      return true;
+    }
+    /** 写真が無い名前: 図を外して言葉だけ（並びは残す） */
+    function gimgGone_(n) {
+      gimgFrames_(n).forEach(function(fr) {
+        gimgBeeEnd_(fr.querySelector('.gshot-wait'));
+        var fig = fr.closest('figure'), pair = fig && fig.closest('.gpair');
+        if (fig) fig.remove();
+        if (pair) pair.classList.remove('is-side');
+      });
+    }
+    /** 見えている枠の写真が 0.3 秒を超えて届かないときだけ、枠の真ん中にハチ（部品が 0.3 秒を数える）。受け取れなかったら困り顔と「もう一度」 */
+    function gimgWaitOn_(fr) {
+      if (fr.classList.contains('ok')) return;
+      var n = fr.dataset.shot, host = fr.querySelector('.gshot-wait'); if (!host) return;
+      if (gHas_(GIMG.fail, n)) { gimgFailShow_(n); return; }
+      if (host._bee || host.firstChild) return;
+      if (window.Mitsubachi) host._bee = Mitsubachi.wait(host, { text: '写真を読み込んでいます…', place: 'inline' });
+      else host._bee = (function() { var t = setTimeout(function() { host.textContent = '写真を読み込んでいます…'; }, 300); return { end: function() { clearTimeout(t); } }; })();
+    }
+    function gimgFailShow_(n) {
+      var e = GIMG.fail[n]; if (!e) return;
+      gimgFrames_(n).forEach(function(fr) {
+        var host = fr.querySelector('.gshot-wait'); if (!host || fr.classList.contains('ok')) return;
+        gimgBeeEnd_(host); host.textContent = '';
+        var retry = function() { delete GIMG.fail[n]; host.textContent = ''; gimgWaitOn_(fr); gimgNeed_([n]); };
+        if (window.Mitsubachi) Mitsubachi.error(host, { title: '写真を読めませんでした', text: String(e && e.message || e), retryLabel: 'もう一度', onRetry: retry, place: 'inline' });
+        else { var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = '写真をもう一度読む'; bt.addEventListener('click', retry); host.appendChild(bt); }
+      });
+    }
+    /** 枠を見張る: 2画面先まで近づいた枠は、覚えにあれば入れる・無ければ先に頼む。見えた枠は待ちのハチの見張りへ */
+    function gimgWatch_(gb) {
+      gimgUnwatch_();
+      var frames = [].slice.call(gb.querySelectorAll('.gshot-frame[data-shot]'));
+      if (typeof IntersectionObserver !== 'function') {
+        frames.forEach(function(fr) { fr._near = 1; gimgShow_(fr.dataset.shot); });
+        gimgNeed_(frames.map(function(fr) { return fr.dataset.shot; }));
+        return;
+      }
+      GIMG.io = new IntersectionObserver(function(es) {
+        var ns = [];
+        es.forEach(function(e) { var fr = e.target, n = fr.dataset.shot; fr._near = e.isIntersecting; if (!e.isIntersecting) return; if (!gimgShow_(n)) ns.push(n); });
+        if (ns.length) gimgNeed_(ns);
+      }, { root: gb, rootMargin: '200% 0px' });
+      GIMG.vis = new IntersectionObserver(function(es) { es.forEach(function(e) { if (e.isIntersecting) gimgWaitOn_(e.target); }); }, { root: gb });
+      frames.forEach(function(fr) { if (!fr.classList.contains('ok')) { GIMG.io.observe(fr); GIMG.vis.observe(fr); } });
+      // はじめの写真（本文と一緒に届く・上から順）は、描くときに入れる＝見張りの知らせを待たずに、本文と同じころに出る
+      frames.forEach(function(fr) { var n = fr.dataset.shot; if ((GIMG.first || []).indexOf(n) >= 0) { fr._near = 1; gimgShow_(n); } });
+      gimgIdle_();
+    }
+    function gimgUnwatch_() { if (GIMG.io) GIMG.io.disconnect(); if (GIMG.vis) GIMG.vis.disconnect(); GIMG.io = GIMG.vis = null; }
+    /** 目次にさわった・押した見出しの節の写真を先に頼む */
+    function gimgSec_(id) {
+      var h = document.getElementById(id), sec = h && (h.tagName === 'SECTION' ? h : h.closest('section'));
+      if (!sec) return;
+      var frs = [].slice.call(sec.querySelectorAll('.gshot-frame[data-shot]')).filter(function(fr) { return !fr.classList.contains('ok'); });
+      // 押した・さわった節の写真は、着く前から入れ始める（手元にあればすぐ・無ければ頼んで、届いたら入る）
+      frs.forEach(function(fr) { fr._near = 1; gimgShow_(fr.dataset.shot); });
+      var ns = frs.filter(function(fr) { return !gimgHas_(fr.dataset.shot); }).map(function(fr) { return fr.dataset.shot; });
+      if (ns.length) gimgNeed_(ns);
+    }
+    /* 手元の検証（窓口なし）: 同じフォルダの GuideImg.html を読み、窓口と同じ形で返す */
+    var GIMG_LOCAL = null;
+    function gimgLocalFile_() {
+      if (!GIMG_LOCAL) GIMG_LOCAL = fetch('GuideImg.html', { cache: 'no-store' }).then(function(r) { return r.ok ? r.text() : ''; }).then(function(t) {
+        t = String(t || '').replace(/\r\n/g, '\n');
+        var mm = /(^|\n)@meta (\{[^\n]*\})\n/.exec(t), meta = {}, imgs = {};
+        try { meta = mm ? JSON.parse(mm[2]) : {}; } catch (e) { meta = {}; }
+        t.split('\n').forEach(function(l) { var x = /^@img ([a-z0-9-]{1,40}) (\S+)$/.exec(l); if (x) imgs[x[1]] = x[2]; });
+        return { meta: meta, imgs: imgs };
+      }).catch(function() { return { meta: {}, imgs: {} }; });
+      return GIMG_LOCAL;
+    }
 
     function guideNavHtml_() {
       var h = '';
@@ -2890,6 +3152,7 @@
       var el = document.getElementById(id);
       var gb = document.querySelector('#guide .gbody');
       if (!el || !gb) return false;
+      gimgSec_(id);
       // コンテナ基準の相対位置を自前で算出する（scrollIntoView はモーダル内で効かない環境がある）
       var to = Math.max(0, gb.scrollTop + (el.getBoundingClientRect().top - gb.getBoundingClientRect().top) - 12);
       gPushBack_();
@@ -2974,21 +3237,18 @@
 
     /* ── 図（写真＋番号の丸／流れの箱） ── */
     function gNum_(n) { var c = document.createElement('span'); c.className = 'gnum'; c.textContent = String(n); c.setAttribute('aria-hidden', 'true'); return c; }
-    /** 写真の名前から、guide-img/figs.js の写真を引く（名前と置き場の形を確かめてから使う） */
+    /** 写真の名前から、窓口が返した写真の一覧（gimgMeta_ で形を確かめた物）を引く。写真が無いと分かった名前は引かない */
     function gShotOf_(name) {
-      var shots = window.GUIDE_SHOTS || {};
-      if (!Object.prototype.hasOwnProperty.call(shots, name)) return null;
-      var f = shots[name];
-      if (!f || !/^guide-img\/[a-z0-9-]+\.png(\?v=[0-9a-f]+)?$/.test(String(f.src)) || !(f.w > 0) || !(f.h > 0)) return null;
-      return f;
+      if (!GIMG_NAME.test(name) || !gHas_(GIMG.meta, name) || GIMG.none[name]) return null;
+      return GIMG.meta[name];
     }
     function gShotFig_(f, first) {
       var fig = document.createElement('figure'); fig.className = 'gshot'; fig.style.setProperty('--gw', f.w + 'px');
       var scroll = document.createElement('div'); scroll.className = 'gshot-scroll';
-      var frame = document.createElement('div'); frame.className = 'gshot-frame';
+      var frame = document.createElement('div'); frame.className = 'gshot-frame'; frame.dataset.shot = f.name;
       var img = document.createElement('img');
-      // 開いてすぐ見える最初の写真はすぐ読む。下の写真は、送って近づいたら読む（開くのを遅くしない）
-      img.alt = String(f.alt || ''); img.width = f.w; img.height = f.h; img.loading = first ? 'eager' : 'lazy'; img.decoding = 'async'; img.src = f.src;
+      // 写真は窓口から届く（12-18a）。枠の大きさは先に取り（本文が動かない）、近づいた枠だけに入れる（gimgWatch_）
+      img.alt = String(f.alt || ''); img.width = f.w; img.height = f.h; img.decoding = 'async'; img.style.aspectRatio = f.w + ' / ' + f.h;
       frame.appendChild(img);
       (f.marks || []).forEach(function(m, i) {
         var n = String(i + 1);
@@ -2997,6 +3257,7 @@
         var c = gNum_(n); c.classList.add('gmark'); c.dataset.n = n; c.style.left = m[0] + '%'; c.style.top = m[1] + '%';
         frame.appendChild(b); frame.appendChild(c);
       });
+      var wait = document.createElement('div'); wait.className = 'gshot-wait'; frame.appendChild(wait);
       scroll.appendChild(frame); fig.appendChild(scroll);
       var cap = document.createElement('figcaption'); cap.className = 'gcap';
       var t = document.createElement('span'); t.textContent = '見本の写真（作り物のデータ）'; cap.appendChild(t);
@@ -3067,11 +3328,14 @@
     }
 
     function renderGuide_(g, key) {
+      if (_gLoadBee) { try { _gLoadBee.end(); } catch (e) {} _gLoadBee = null; }
       closeGuide(true);
       _gBack = [];
       var inner;
       if (g === 'loading') {
-        inner = '<div style="padding:40px;text-align:center;color:var(--text-muted);font-size:0.9rem;">利用ガイドを読み込んでいます…</div>';
+        inner = '<div class="gload"></div>';   // 0.3 秒を超えたらハチ（下で）
+      } else if (g && g.error && window.Mitsubachi) {
+        inner = '<div class="gload gerr"></div>';
       } else if (g && g.error) {
         inner = '<div style="margin:20px;padding:12px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#b91c1c;font-size:0.85rem;line-height:1.7;">' +
                 '利用ガイドを取得できませんでした：' + escapeHtml_(g.error) + '<br>時間をおいて、もう一度お試しください。</div>';
@@ -3095,12 +3359,23 @@
       el.querySelector('.gback').addEventListener('click', gBackOne_);
       el.querySelector('.gtop').addEventListener('click', gTop_);
       el.querySelector('.gsub').textContent = (g && g.html) ? '（' + GUIDE_READERS[reader] + '）' : '';
+      var gl = el.querySelector('.gload');
+      if (gl && g === 'loading') {
+        if (window.Mitsubachi) _gLoadBee = Mitsubachi.wait(gl, { text: '利用ガイドを読み込んでいます…' });
+        else _gLoadBee = (function() { var t = setTimeout(function() { gl.textContent = '利用ガイドを読み込んでいます…'; }, 300); return { end: function() { clearTimeout(t); } }; })();
+      } else if (gl) {
+        Mitsubachi.error(gl, { title: '利用ガイドを読めませんでした', text: String(g.error || ''), retryLabel: 'もう一度', onRetry: function() { openGuide(); } });
+      }
 
       var gb = el.querySelector('.gbody');
       var nav = el.querySelector('.gnav');
       if (gb && nav) {
         gDecorate_(gb);
+        gimgWatch_(gb);
         var links = nav.querySelector('.glinks'), gIn = nav.querySelector('.gsearch-in');
+        // 目次にさわった・選んだ・押し始めた見出しの節の写真を、先に頼む
+        var pre = function(e) { var a = e.target && e.target.closest && e.target.closest('a[data-gid]'); if (a) gimgSec_(a.getAttribute('data-gid')); };
+        ['pointerover', 'focusin', 'pointerdown'].forEach(function(ev) { links.addEventListener(ev, pre); });
         var gFilter = attachFilter_(gIn, function () {
           return [].slice.call(links.querySelectorAll('a[data-gid]')).map(function (a) {
             var h = document.getElementById(a.getAttribute('data-gid')), sec = h && h.closest('section');
@@ -3135,20 +3410,7 @@
         var release = function() { _gForce = null; if (_gAnim) { cancelAnimationFrame(_gAnim); _gAnim = null; } gSpy_(); };
         ['wheel', 'touchstart', 'keydown'].forEach(function(ev) { gb.addEventListener(ev, release, { passive: true }); });
       }
-    }
-
-    /** 写真の一覧（guide-img/figs.js）を、ガイドを開くときに1回だけ読む（画面を開くときは読まない） */
-    function loadGuideFigs_() {
-      if (window.GUIDE_SHOTS) return Promise.resolve(window.GUIDE_SHOTS);
-      if (_figsLoading) return _figsLoading;
-      _figsLoading = new Promise(function(resolve) {
-        var s = document.createElement('script');
-        s.src = 'guide-img/figs.js?v=' + GUIDE_ASSET_VER;
-        s.onload = function() { resolve(window.GUIDE_SHOTS || {}); };
-        s.onerror = function() { _figsLoading = null; resolve({}); };   // 写真が無くても、言葉だけで出す
-        document.head.appendChild(s);
-      });
-      return _figsLoading;
+      if (g !== 'loading') gimgPaintOpen_();   // 本文（か、失敗の知らせ）を出したら、残りの写真の返事を読む
     }
 
     var _guideCache = null;   // 開いている間の覚え（読む人で中身が変わるので、本部かどうかも覚える）
@@ -3158,16 +3420,17 @@
       var drawn = document.getElementById('guide');
       if (drawn && drawn.dataset.key === key) { drawn.hidden = false; gSpy_(); gBackState_(); return; }   // 同じ人の2回目は、描いたものを出すだけ
       if (_guideCache && _guideCache.key === key) {
-        loadGuideFigs_().then(function() { renderGuide_(_guideCache.data, key); });
+        gimgPaintGate_();
+        renderGuide_(_guideCache.data, key);
+        gimgRest_(key, Promise.resolve());
         return;
       }
+      gimgPaintGate_();
       renderGuide_('loading');
-      // 本文（窓口）と写真の一覧（この画面の側）は同時に頼む
-      Promise.all([gsCall('getGuide'), loadGuideFigs_()])
-        .then(function(r) {
-          _guideCache = { key: key, data: r[0] };
-          renderGuide_(r[0], key);
-        })
+      // 本文（はじめの写真つき）と残りの写真（前と後ろの2本）を同時に頼む＝開いたころには、どの節の写真も届いている
+      var p = guideFetch_(key);
+      gimgRest_(key, p);
+      p.then(function(g) { renderGuide_(g, key); })
         .catch(function(e) { if (!(e && e.sessionExpired)) renderGuide_({ error: String(e && e.message || e) }); else closeGuide(true); });
     }
 
@@ -3175,7 +3438,7 @@
     function closeGuide(remove) {
       var g = document.getElementById('guide');
       if (!g) return;
-      if (remove === true || !g.dataset.key) g.remove(); else g.hidden = true;
+      if (remove === true || !g.dataset.key) { gimgUnwatch_(); g.remove(); } else g.hidden = true;
     }
 
     /** 業務ポータル等からの直リンク（?guide=1）: 起動が終わってからガイドを自動で開く。
@@ -3632,6 +3895,13 @@
       // \u3054\u5229\u7528\u30ac\u30a4\u30c9\u30e2\u30fc\u30c0\u30eb\u306e\u958b\u9589\u30ea\u30b9\u30ca\u30fc
       // レシピの本棚利用ガイド（本文は GAS から取得して描画する）
       document.getElementById('guide-open-btn').addEventListener('click', openGuide);
+      (function() {
+        var b = document.getElementById('guide-open-btn'), tm = 0;
+        var go = function() { clearTimeout(tm); tm = 0; if (!LOCAL_MOCK && (!currentSession_() || !userEmail)) return; guideFetch_((isAdmin ? '1' : '0') + '|' + userEmail).catch(function() {}); };
+        b.addEventListener('pointerenter', function() { clearTimeout(tm); tm = setTimeout(go, 120); });
+        b.addEventListener('pointerleave', function() { clearTimeout(tm); tm = 0; });
+        b.addEventListener('focus', go); b.addEventListener('pointerdown', go);
+      })();
 
       // 類似レシピ確認モーダルのボタン
       setupSimilarDialogButtons_();
