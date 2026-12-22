@@ -1127,6 +1127,9 @@
   @media (max-width:760px){ .ptable td:first-child select{max-width:8.5rem;} }
   .ptable .pname{word-break:break-all;color:var(--text-primary);font-weight:600;}
   .ptable .psub{font-size:.72rem;color:var(--text-muted);font-weight:500;margin-top:2px;}
+  .pswap-btn{display:inline-block;margin:4px 6px 2px 0;min-height:28px;background:var(--bg-secondary);color:#0f766e;border:1px solid #0f766e;border-radius:6px;padding:.25rem .6rem;font-size:.74rem;font-weight:700;cursor:pointer;}
+  .pswap-btn[aria-pressed="true"]{background:#0f766e;color:#fff;}
+  .pswap-say{font-size:.76rem;font-weight:700;color:#0f766e;margin-top:3px;}
   .kbadge{display:inline-block;font-size:.72rem;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap;border:1px solid transparent;}
   .kbadge.k-same{background:#eef2f7;color:#334155;border-color:#cbd5e1;}
   .kbadge.k-visual{background:#ecfdf5;color:#0f766e;border-color:#99f6e4;}
@@ -1502,7 +1505,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22b ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22c ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1977,7 +1980,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-12-22b"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-22c"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
@@ -2800,7 +2803,9 @@
       dailyNow_ = (settings.daily && typeof settings.daily === 'object') ? settings.daily : null;
       renderGaroonStatus_(settings.garoon, settings.daily);
       var can = settings.canRestore === true;
+      var turned = can !== canRestoreNow_;
       canRestoreNow_ = can;
+      if (turned && (pendingItems_ || []).length && !bulkRunning_) renderPending_();   // 2026-12-22c: 「入れ替える」は管理者だけに出す
       canDeleteNow_ = settings.canDelete === true;
       ['import-card', 'side-import-link', 'history-card', 'side-history-link', 'mirror-card', 'side-mirror-link', 'fix-card', 'side-fix-link'].forEach(function (id) { var el = document.getElementById(id); if (el) el.hidden = !can; });
       historyMaybeLoad_();
@@ -4717,7 +4722,7 @@
     function simRecipe_(key) { return key ? (rkFind_(key) || (allRecipes || []).find(function (r) { return String(r.Code).trim() === key; }) || null) : null; }
     function cmpPickOld_(item) {
       var checked = document.querySelector('input[name="sim-choice"]:checked');
-      if (checked && /^(replace|pdfonly):/.test(checked.value)) return checked.value.replace(/^(replace|pdfonly):/, '');
+      if (checked && /^(replace|pdfonly|swap):/.test(checked.value)) return checked.value.replace(/^(replace|pdfonly|swap):/, '');
       if (item.exact) return simKey_(item.exact);
       return (item.candidates && item.candidates.length) ? simKey_(item.candidates[0]) : '';
     }
@@ -5237,6 +5242,11 @@
         if (!sameFile) opts.appendChild(simOption_('new', '新しい1件として登録する',
           all.length ? '上の今の登録はそのまま残ります（番号が同じでも、別のファイルなら別の1件）' : '一覧に1件追加されます',
           all.length ? '規格違い（（小）など）・原材料表示の省略版とフル版のように、両方持つ場合もこちら' : '', 'is-new', defaultValue === 'new'));
+        // 2026-12-22c: 前の物を廃番にして入れ替える（管理者だけ）
+        if (!sameFile) swapTargets_(item.alerts, ek).forEach(function (w) {
+          opts.appendChild(simOption_('swap:' + w.rid, '新しい1件として登録して、前の物を廃番にする（入れ替え）', '廃番にする物: 「' + w.name + '」 コード ' + w.code,
+            '前の物は本棚から外れます（「本棚で直した物」から戻せます）', 'is-new', false));
+        });
         // 2026-11-19b: 似たレシピに無いときは、探して選ぶ（一覧と同じ探し方＝書き方のゆれを吸収）。選んだ物は「このレシピを差し替える」と同じ
         opts.appendChild(simSearchBox_(all.map(function (c) { return simKey_(c); }).concat(all.map(function (c) { return String(c.code); }))));
         list.appendChild(opts);
@@ -5278,7 +5288,7 @@
         closeSimilarDialog_();
         var m = value.match(/^(replace|pdfonly):(.+)$/);
         resolve(m ? { action: 'commit', mode: m[1], targetCode: m[2], parsed: parsed }
-                  : { action: 'commit', mode: 'new', targetCode: '', parsed: parsed });
+                  : { action: 'commit', mode: 'new', targetCode: '', swap: swapOf_(value), parsed: parsed });
       });
 
       document.getElementById('similar-skip-btn').addEventListener('click', function() {
@@ -5341,7 +5351,8 @@
         return 'skip';
       }
 
-      var res = await gsCall('commitRecipe', analyzed.pendingId, decision.parsed, decision.mode, decision.targetCode);
+      var res = decision.swap ? await gsCall('commitRecipe', analyzed.pendingId, decision.parsed, decision.mode, decision.targetCode, { swap: decision.swap })
+                              : await gsCall('commitRecipe', analyzed.pendingId, decision.parsed, decision.mode, decision.targetCode);
       if (res.mode === 'pdfonly') {
         upLog_(statusEl, '↻ PDF だけ差し替え: 「' + res.name + '」(' + res.code + ')（読み取った中身は今の登録のまま）', '#10b981');
       } else if (res.mode === 'replace') {
@@ -5351,6 +5362,10 @@
         upLog_(statusEl, '✓ 新規登録: ' + res.code + ' ' + res.name +
           '（' + res.category + '）', '#10b981');
       }
+      if (res.retired) {
+        upLog_(statusEl, '🔁 前の「' + res.retired.code + ' ' + res.retired.name + '」を廃番にしました（本棚から外した・「本棚で直した物」から戻せます）', '#0f766e');
+        loadFixBoard_(true);
+      } else if (decision.swap) upLog_(statusEl, '⚠ ' + String(res.retireWhy || '前の物は、まだ本棚にあります。「🧩 直すとよい物」で外してください。'), '#b45309');
       return 'ok';
     }
 
@@ -5359,7 +5374,27 @@
        仕分けの表示と既定の選び方は、窓口の一覧（台帳の記録）から。実行のときに窓口が今の登録と比べ直す（画面の表示を信じて書かない） */
 
     var pendingItems_ = [];      // いま確定待ちにあるもの
-    var pendingChoice_ = {};     // 行ごとの選択（id → 'add' | 'drop' | 'hold'）。一覧を描き直しても保つ
+    var pendingChoice_ = {};     // 行ごとの選択（id → 'add' | 'swap:前の1件の目印' | 'drop' | 'hold'）。一覧を描き直しても保つ
+    var SWAP_RE_ = /^swap:(r[0-9a-f]{12})$/;
+    function swapOf_(c) { var m = String(c || '').match(SWAP_RE_); return m ? m[1] : ''; }
+    function isAddChoice_(c) { return c === 'add' || !!swapOf_(c); }
+    /**
+     * 2026-12-22c（PO「この画面でそのまま、前のものは廃番にして入れ替える」）: 入れ替えられる前の1件＝番号の重複・サイズ違い・同じ名前の古い版の相手。
+     * 管理者だけに出す・既定にはしない（番号の付け間違いで、正しい物を外さないため）。窓口が、登録の前に同じことを確かめ直す
+     */
+    function swapTargets_(alerts, selfRid) {
+      var out = [], seen = {};
+      if (!canRestoreNow_) return out;
+      (alerts || []).forEach(function (a) {
+        if (a.t !== 'oldinfo' && !(a.count && (a.t === 'dup' || a.t === 'size'))) return;
+        (a.other || []).forEach(function (o) {
+          var rid = String(o && o.rid || '');
+          if (!swapOf_('swap:' + rid) || rid === selfRid || seen[rid]) return;
+          seen[rid] = 1; out.push({ rid: rid, code: String(o.code || ''), name: String(o.name || '') });
+        });
+      });
+      return out;
+    }
     var bulkRunning_ = false, bulkStop_ = false;
 
     function bulkEl_(id) { return document.getElementById(id); }
@@ -5402,7 +5437,7 @@
         : kind === 'content' ? '中身ごと差し替える' : kind === 'diff' ? '差し替える（中身が違えば中身ごと）' : 'PDF を差し替える';
       var refetch = /取り直し$/.test(why);
       return {
-        code: code, existing: existing, kind: kind, target: tg, alerts: p.alerts || [],
+        code: code, existing: existing, kind: kind, target: tg, alerts: p.alerts || [], swaps: tg ? swapTargets_(p.alerts, String(tg.rid || '')) : [],
         badge: PENDING_KIND[kind], note: kind === 'content' ? (g.checkNote ? '変わった項目: ' + String(g.checkNote) : '') : PENDING_KIND[kind][2],
         why: whyText + (g.stamp ? '（更新 ' + g.stamp + '）' : ''),
         addLabel: addLabel,
@@ -5452,13 +5487,14 @@
       var tbody = el_('tbody');
       infos.forEach(function (x) {
         var p = x.p, info = x.i;
-        if (!pendingChoice_[p.id] || (pendingChoice_[p.id] === 'add' && !info.addOk)) pendingChoice_[p.id] = info.def;
+        var sw0 = swapOf_(pendingChoice_[p.id]);
+        if (!pendingChoice_[p.id] || (pendingChoice_[p.id] === 'add' && !info.addOk) || (sw0 && !info.swaps.some(function (w) { return w.rid === sw0; }))) pendingChoice_[p.id] = info.def;
         var tr = el_('tr');
         if (info.kind === 'content') tr.className = 'is-warn';
         var sel = document.createElement('select');
         sel.style.cssText = 'font-size:0.78rem;padding:0.25rem 0.3rem;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-primary);color:var(--text-primary);';
         sel.setAttribute('aria-label', '「' + p.name + '」をどうするか');
-        [['add', info.addLabel], ['drop', '不要'], ['hold', '保留']].forEach(function (o) {
+        [['add', info.addLabel]].concat(info.swaps.map(function (w) { return ['swap:' + w.rid, info.swaps.length > 1 ? '入れ替える（「' + w.name.slice(0, 10) + '」を廃番）' : '入れ替える（前の物は廃番）']; }), [['drop', '不要'], ['hold', '保留']]).forEach(function (o) {
           var opt = document.createElement('option');
           opt.value = o[0]; opt.textContent = o[1];
           if (o[0] === 'add' && !info.addOk) opt.disabled = true;   // コードの無い物は、まとめては登録しない（確認画面でコードを入れる）
@@ -5477,10 +5513,23 @@
         if (info.existing) td2.appendChild(el_('div', 'psub', (info.target && info.target.kind === 'legacy' ? '結ぶ前からの1件: ' : '同じファイルの1件: ') + String(info.target ? info.target.code : info.code) + ' ' + String(info.target ? info.target.name : names[info.code])));
         else if (info.target) td2.appendChild(el_('div', 'psub', '新しい1件（番号 ' + String(info.code || '―') + '）'));
         // 2026-11-25a: 入れたら出る知らせ（止めない）。印と「すること」を1行ずつ
-        (info.alerts || []).filter(function (a) { return a.count; }).forEach(function (a) {
+        var swapBtns = [], swapSay = el_('div', 'pswap-say');
+        (info.alerts || []).filter(function (a) { return a.count || (a.t === 'oldinfo' && info.swaps.length); }).forEach(function (a) {
           var line = el_('div', 'psub'); alertChips_({ Alerts: [a] }, false).forEach(function (s) { line.appendChild(s); });
           line.appendChild(document.createTextNode(String(a.text || ''))); td2.appendChild(line);
+          // 知らせのすぐ下で入れ替えを選べる（左の「選ぶ」と同じ値。もう一度押すとやめる）
+          (a.other || []).forEach(function (o) {
+            var w = info.swaps.filter(function (x) { return x.rid === o.rid; })[0];
+            if (!w) return;
+            var b = el_('button', 'pswap-btn'); b.type = 'button'; b._swap = w; b._many = info.swaps.length > 1;
+            b.addEventListener('click', function () {
+              pendingChoice_[p.id] = swapOf_(pendingChoice_[p.id]) === w.rid ? 'add' : 'swap:' + w.rid;
+              sel.value = pendingChoice_[p.id]; paint(); bulkRefresh_();
+            });
+            swapBtns.push(b); td2.appendChild(b);
+          });
         });
+        if (swapBtns.length) td2.appendChild(swapSay);
         if (p.older) td2.appendChild(el_('div', 'psub', '同じファイルの新しい版も届いています（こちらは古い版）'));
         tr.appendChild(td2);
 
@@ -5493,7 +5542,16 @@
         go.addEventListener('click', function () { processPending_(p.id, p.name, go); });
         td4.appendChild(go); tr.appendChild(td4);
 
-        function paint() { tr.classList.toggle('is-off', pendingChoice_[p.id] !== 'add'); }
+        function paint() {
+          var now = swapOf_(pendingChoice_[p.id]), hit = null;
+          tr.classList.toggle('is-off', !isAddChoice_(pendingChoice_[p.id]));
+          swapBtns.forEach(function (b) {
+            var on = b._swap.rid === now; if (on) hit = b._swap;
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.textContent = on ? '🔁 入れ替えをやめる' : b._many ? '🔁 「' + b._swap.code + ' ' + b._swap.name + '」を廃番にして入れ替える' : '🔁 前の物を廃番にして入れ替える';
+          });
+          swapSay.textContent = hit ? '→ 実行すると、前の「' + hit.code + ' ' + hit.name + '」は本棚から外れます（あとで戻せます）。' : '';
+        }
         paint();
         tr._stext = String(p.name || '') + ' ' + (info.code || '') + ' ' + (info.existing ? String(info.target ? info.target.name : (names[info.code] || '')) : '');   // 探す欄で当てる字
         tbody.appendChild(tr);
@@ -5509,11 +5567,12 @@
      * 読んで決める（まだ読み比べていない物＝実行のときに窓口が読んで、PDF だけか中身ごとかを決める）・不要。表示だけ（登録は窓口が比べ直して決める）
      */
     function bulkCounts_() {
-      var names = recipeNameByCode_(), n = { content: 0, pdf: 0, add: 0, read: 0, drop: 0 };
+      var names = recipeNameByCode_(), n = { content: 0, pdf: 0, add: 0, read: 0, drop: 0, swap: 0 };
       pendingItems_.forEach(function (p) {
         var c = pendingChoice_[p.id];
         if (c === 'drop') { n.drop++; return; }
-        if (c !== 'add') return;
+        if (!isAddChoice_(c)) return;
+        if (swapOf_(c)) n.swap++;
         var k = pendingInfo_(p, names);
         if (!k.existing) n.add++;
         else if (k.kind === 'content') n.content++;
@@ -5531,7 +5590,7 @@
       go.textContent = 'この内容でまとめて実行（' + total + '件）';
       // 内訳は釦の横の小さな字（釦を横長に伸ばさない）
       bulkEl_('bulk-sum').textContent = '中身ごと ' + n.content + '件・PDF だけ ' + n.pdf + '件・新しく登録 ' + n.add + '件' +
-        (n.read ? '・読んで決める ' + n.read + '件' : '') + '・不要 ' + n.drop + '件';
+        (n.read ? '・読んで決める ' + n.read + '件' : '') + '・不要 ' + n.drop + '件' + (n.swap ? '（うち入れ替え ' + n.swap + '件＝前の物を廃番）' : '');
       go.disabled = !total;
       go.style.opacity = go.disabled ? '0.5' : '1';
       go.style.cursor = go.disabled ? 'default' : 'pointer';
@@ -5567,14 +5626,14 @@
       // 同じ商品コードの版が2つ届いていたら、新しい版が後から登録されて残るように、古い版から進める。
       //   ガルーンの更新日時が分かればその順（古い→新しい）。分からなければ届いた順の逆（ボタンはガルーンの一覧の上＝新しい物から送るため）
       var stampOf = function (p) { return String(p.garoon && p.garoon.stamp || ''); };
-      var adds = pendingItems_.filter(function (p) { return pendingChoice_[p.id] === 'add'; })
+      var adds = pendingItems_.filter(function (p) { return isAddChoice_(pendingChoice_[p.id]); })
         .sort(function (a, b) {
           var sa = stampOf(a), sb = stampOf(b);
           if (sa && sb && sa !== sb) return sa < sb ? -1 : 1;
           return (b.createdMs || 0) - (a.createdMs || 0);
         });
       var jobs = drops.map(function (p) { return { kind: 'drop', item: p }; })
-        .concat(adds.map(function (p) { return { kind: 'add', item: p }; }));
+        .concat(adds.map(function (p) { return { kind: 'add', item: p, swap: swapOf_(pendingChoice_[p.id]) }; }));
       if (!jobs.length) return;
 
       bulkRunning_ = true; bulkStop_ = false;
@@ -5588,9 +5647,9 @@
       listEl.style.pointerEvents = 'none';
       listEl.style.opacity = '0.5';
 
-      var added = 0, swapped = 0, replaced = 0, dropped = 0, left = 0, review = 0, flagged = 0, starred = 0, already = 0, started = Date.now();
+      var added = 0, swapped = 0, replaced = 0, dropped = 0, left = 0, review = 0, flagged = 0, starred = 0, already = 0, retired = 0, started = Date.now();
       var namesNow = recipeNameByCode_();
-      var heldWarn = pendingItems_.filter(function (p) { return pendingChoice_[p.id] !== 'add' && pendingChoice_[p.id] !== 'drop' && pendingInfo_(p, namesNow).kind === 'content'; }).length;
+      var heldWarn = pendingItems_.filter(function (p) { return !isAddChoice_(pendingChoice_[p.id]) && pendingChoice_[p.id] !== 'drop' && pendingInfo_(p, namesNow).kind === 'content'; }).length;
       var yenOf = function (v) { return (v === '' || v == null || isNaN(Number(v))) ? '—' : Number(v).toLocaleString('ja-JP') + '円'; };
       for (var i = 0; i < jobs.length; i++) {
         if (bulkStop_) break;
@@ -5612,11 +5671,13 @@
             }
           } else {
             // 2026-11-19b: {content:true}＝中身も変わっていたら中身ごと差し替える（ガルーンが正）。決めるのは窓口（比べ直す）
-            var res = await gsCall('autoCommitPending', it.id, { content: true });
+            // 2026-12-22c: swap＝登録のあと、前の1件を廃番にする（管理者だけ・窓口が登録の前に確かめ直す）
+            var res = await gsCall('autoCommitPending', it.id, job.swap ? { content: true, swap: job.swap } : { content: true });
             if (res && res.success) {
               delete pendingChoice_[it.id];
               // 2026-11-25a: 入れたら出た知らせ（番号の重複・サイズ違い・削除漏れ）も結果に（止めない）
               res.notes = (res.notes || []).concat((res.alerts || []).filter(function (a) { return a.count; }).map(function (a) { return String(a.title || '') + '：' + String(a.text || ''); }));
+              if (job.swap && !res.retired) res.notes.unshift(String(res.retireWhy || '前の物は、まだ本棚にあります。「🧩 直すとよい物」で外してください。'));
               var hasNotes = !!(res.notes && res.notes.length), facts = [];
               var row;
               if (res.action === '中身ごと差し替え') {
@@ -5629,10 +5690,17 @@
                 row = bulkRow_(facts.length ? '★ 中身ごと差し替え' : '⇄ 中身ごと差し替え', '#0f766e', res.code + ' ' + res.name + '（変わった項目: ' + ch.join('・') + '）', facts.concat(res.notes || []));
               } else if (res.action === 'PDFだけ差し替え') {
                 swapped++;
-                row = bulkRow_('↻ PDF を差し替え', '#10b981', res.code + ' ' + res.name + '（' + (res.kind === 'same' ? '1バイトも同じ' : '見た目だけ') + '・読み取った中身は今の登録のまま）');
+                row = bulkRow_('↻ PDF を差し替え', '#10b981', res.code + ' ' + res.name + '（' + (res.kind === 'same' ? '1バイトも同じ' : '見た目だけ') + '・読み取った中身は今の登録のまま）', res.notes);
               } else {
                 added++;
                 row = bulkRow_('✓ 新規', '#10b981', res.code + ' ' + res.name + '（' + res.category + '）', res.notes);
+              }
+              if (res.retired) {
+                retired++;
+                var rl = el_('div', 'pswap-say', '🔁 前の「' + String(res.retired.code || '') + ' ' + String(res.retired.name || '') + '」を廃番にしました（本棚から外した）'), rb = el_('button', 'rb-btn', '戻すときはここ ▸');
+                rl.style.paddingLeft = '1.2rem'; rb.type = 'button'; rb.style.marginLeft = '.5rem';
+                rb.addEventListener('click', function () { rbFocus_('settings-main', 'fixed-box'); });
+                rl.appendChild(rb); row.appendChild(rl);
               }
               // 並び: ★（名前・売価・原価が変わった）→ 注記のある物 → ほか
               if (facts.length) { starred++; row.classList.add('bulk-facts'); resultEl.insertBefore(row, resultEl.firstChild); }
@@ -5668,14 +5736,14 @@
       listEl.style.pointerEvents = '';
       listEl.style.opacity = '';
       statusEl.textContent = (bulkStop_ ? '止めました（もう一度押すと続きから）' : '終わりました') + ': 中身ごと ' + replaced + '件 ／ PDF だけ ' + swapped + '件 ／ 新規 ' + added + '件' +
-        (dropped ? ' ／ 不要 ' + dropped + '件' : '') + (already ? ' ／ 済み ' + already + '件' : '') +
+        (retired ? ' ／ 入れ替え（前の物を廃番） ' + retired + '件' : '') + (dropped ? ' ／ 不要 ' + dropped + '件' : '') + (already ? ' ／ 済み ' + already + '件' : '') +
         (review ? ' ／ ⚠ 中身も変わった ' + review + '件は差し替えていません（窓口が前の版）' : '') +
         (left ? ' ／ 確定待ちに残り ' + left + '件' : '') +
         // 2026-11-24a（PO「ほしのけっかというのがどこにでているのかわからない」）: ★ は 0件のときも 0件と書く。★ の行は結果のいちばん上・「更新の記録」にも残る
         ' ／ ★ 名前・売価・原価が変わった ' + starred + '件' + (starred ? '（結果のいちばん上）' : '') + (flagged ? ' ／ ⚠ 見直し ' + flagged + '件' : '') +
         (heldWarn ? ' ／ ⚠ 中身も変わった ' + heldWarn + '件は保留のまま' : '');
       bulkEl_('bulk-history').hidden = !(canRestoreNow_ && (added || swapped || replaced));
-      if (added || swapped || replaced) { await loadRecipes(); historyState_.stale = true; }
+      if (added || swapped || replaced) { await (retired ? fixRefresh_() : loadRecipes()); historyState_.stale = true; }   // 入れ替えたら「本棚で直した物」も読み直す
       loadPendingList();
     }
 
