@@ -1502,7 +1502,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-18a ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22a ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1977,7 +1977,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-12-18a"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-22a"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
@@ -2053,8 +2053,19 @@
       appSession = (o && Date.now() <= o.e - 60000) ? o : null;
       return appSession;
     }
-    function saveSession_(o) { if (appSession && o && appSession.email !== o.email) gimgClear_(); appSession = o; try { localStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) {} }
-    function clearSession_() { gimgClear_(); appSession = null; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+    /* 札の出し入れが先・前の人の覚えの片付けは後。片付けが落ちても、札とログインの画面は止めない（2026-12-22a: 片付けが先で落ち、期限の切れた札が残り続けた） */
+    function saveSession_(o) {
+      var other = !!(appSession && o && appSession.email !== o.email);
+      appSession = o;
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(o)); } catch (e) {}
+      if (other) forgetAccount_();
+    }
+    function clearSession_() {
+      appSession = null;
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      forgetAccount_();
+    }
+    function forgetAccount_() { try { gimgClear_(); } catch (e) { console.error('写真の覚えの片付けに失敗:', e); } }
 
     /** 窓口の版を画面の左上に出す（貼り直しが効いたかを、画面で確かめる） */
     function noteApiBuild_(b) {
@@ -2523,34 +2534,6 @@
       // 2026-11-18a: 本部の人は、ガルーンを最後に確かめた日も同時に頼む（知らせを出すため・一覧の読み込みを待たせない＝直列にしない）
       if (isAdmin) gsCall('getSavedSettings').then(applySettings_).catch(function () {});
       return loadUserPreferencesAndInit().then(autoGuide_);
-    }
-
-    /* ── 起動 ── */
-    setupEventListeners();
-    document.getElementById('login-btn').addEventListener('click', login_);
-    document.getElementById('logout-btn').addEventListener('click', logout_);
-    try { localStorage.removeItem("recipe_oauth_token_v1"); } catch (e) {}   // 前の版が置いた Google の札（約1時間）は、もう使わないので端末に残さない
-
-    if (LOCAL_MOCK) {
-      // 手元での画面確認用。架空データで本体を表示する（本番では通らない経路）
-      userEmail = 'local-test@example.invalid';
-      isAdmin = true;
-      document.getElementById('user-email').textContent = userEmail + '（ローカル検証）';
-      document.getElementById('settings-open-btn').style.display = 'flex';
-      showApp_();
-      startApp_();
-    } else {
-      var stored = readSession_();
-      var live = currentSession_();
-      if (live) {
-        // 7日の札がある: Google にもログインの画面にも行かず、そのまま開く
-        applyIdentity_(live.email, live.isAdmin);
-        showApp_();
-        startApp_({ refreshIdentity: true });
-      } else {
-        if (stored) { clearSession_(); sessionNoticeShown = true; }   // 期限が切れた札だけがあった: 1回だけ知らせる
-        showAuthGate_(stored ? SESSION_MSG : '');
-      }
     }
 
     /* =========================================================
@@ -7090,6 +7073,36 @@
       toastTimeout = setTimeout(function() {
         toast.classList.remove('active');
       }, 3000);
+    }
+
+    /* ── 起動（この script のいちばん最後。この下に何も足さない）──
+       一番外側の var に全部 値が入ってから始める。途中に置くと、後ろの var はまだ空で、起動が呼ぶ関数が触れたときに落ちて、その先が全部止まる
+       （2026-12-22a: 期限の切れた札の片付けが、まだ空の GIMG に触れて止まった）。見張り＝tests/test_boot_1222a.js */
+    setupEventListeners();
+    document.getElementById('login-btn').addEventListener('click', login_);
+    document.getElementById('logout-btn').addEventListener('click', logout_);
+    try { localStorage.removeItem("recipe_oauth_token_v1"); } catch (e) {}   // 前の版が置いた Google の札（約1時間）は、もう使わないので端末に残さない
+
+    if (LOCAL_MOCK) {
+      // 手元での画面確認用。架空データで本体を表示する（本番では通らない経路）
+      userEmail = 'local-test@example.invalid';
+      isAdmin = true;
+      document.getElementById('user-email').textContent = userEmail + '（ローカル検証）';
+      document.getElementById('settings-open-btn').style.display = 'flex';
+      showApp_();
+      startApp_();
+    } else {
+      var stored = readSession_();
+      var live = currentSession_();
+      if (live) {
+        // 7日の札がある: Google にもログインの画面にも行かず、そのまま開く
+        applyIdentity_(live.email, live.isAdmin);
+        showApp_();
+        startApp_({ refreshIdentity: true });
+      } else {
+        if (stored) { clearSession_(); sessionNoticeShown = true; }   // 期限が切れた札だけがあった: 1回だけ知らせる
+        showAuthGate_(stored ? SESSION_MSG : '');
+      }
     }
 </script>
 </body>
