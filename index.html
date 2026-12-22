@@ -1502,7 +1502,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22a ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22b ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1977,7 +1977,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-12-22a"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-22b"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
@@ -3733,6 +3733,7 @@
           this.classList.add('active');
           this.setAttribute('aria-current', 'true');   // 左のサイドの「いまここ」
           activeCategory = this.dataset.category;
+          keepRk_ = '';
           renderRecipeGrid();
         });
       });
@@ -3924,6 +3925,7 @@
             var inList = rkFind_(rkOf_(activeRecipe));
             if (inList) Object.assign(inList, fields);
             document.getElementById('recipe-edit-panel').style.display = 'none';
+            keepRk_ = rkOf_(activeRecipe); keepShow_ = true;   // 2026-12-22b: 前の名前で探していても、直した1件を一覧から消さない
             openModal(activeRecipe);   // コード・名前・タブの表示をまとめて更新
             renderRecipeGrid();        // カード一覧側の表示も更新
             showToast('レシピ情報を修正しました。');
@@ -3985,6 +3987,7 @@
     var rowCache_ = {};          // 商品コード → 行（tr）
     var infoCache_ = {};         // 商品コード → { src, key, nameKey, updated }
     var searchTerms_ = null;     // 打った字から作った探す語（空なら null）
+    var keepRk_ = '', keepShow_ = false;   // 2026-12-22b: いま直した1件（探す字・区分を変えるまで、当たらなくても・たたむ物でも一覧に残す）・閉じたら見える所に出すか
     var searchTableReady_ = false;
 
     // ── listView_ ここから（tests/test_list_1119b.js が取り出して確かめる）──
@@ -4002,7 +4005,7 @@
     }
     /**
      * 絞り込みと並び（画面に触らない・同じ入力なら同じ答え）。
-     *   st＝{ category: 'ALL'|区分, terms: 探す語（SearchNorm.terms の答え）か null, unchecked: {商品コード: 1}, sort: 並びの名前 }
+     *   st＝{ category: 'ALL'|区分, terms: 探す語（SearchNorm.terms の答え）か null, unchecked: {商品コード: 1}, sort: 並びの名前, keep: いま直した1件の目印か '' }
      *   info(r, 何)＝ 'key'（探す鍵）・'name'（名前のあいうえおの並びの字）・'updated'（更新日時の字）を返す
      *   1) 区分と探す語で絞る 2) チェックを外した物は下にまとめる 3) 選んだ列の値で並べる（値の無い物は向きに関わらず下）4) 同じ値なら番号の小さい順
      */
@@ -4011,9 +4014,9 @@
       var terms = st.terms && st.terms.length ? st.terms : null;
       var out = [];
       for (var i = 0; i < recipes.length; i++) {
-        var r = recipes[i];
-        if (st.category !== 'ALL' && String(r.Category) !== st.category) continue;
-        if (terms && !SearchNorm.hit(info(r, 'key'), terms)) continue;
+        var r = recipes[i], kept = !!st.keep && String(r.RecipeId || ('c:' + String(r.Code))) === st.keep;   // kept＝いま直した1件（絞り込みに外れても残す）
+        if (!kept && st.category !== 'ALL' && String(r.Category) !== st.category) continue;
+        if (!kept && terms && !SearchNorm.hit(info(r, 'key'), terms)) continue;
         out.push(r);
       }
       var val = function (r) {
@@ -4121,7 +4124,7 @@
       var code = String(r.Code), rk = rkOf_(r);
       fold = fold || {};
       // 2026-11-25a: 知らせの印・たたんだ古い版の数・開いているかも、行の作り直しの印に入れる
-      var sig = [r.Name, r.Code, r.Category, r.SellingPrice, r.CostPrice, r.MarginRate, r.UpdatedAt, (r.Alerts || []).map(function (a) { return a.t; }).join(','), fold.kids || 0, fold.open ? 1 : 0, fold.kid ? 1 : 0, isAdmin ? 1 : 0].join('\u0001');
+      var sig = [r.Name, r.Code, r.Category, r.SellingPrice, r.CostPrice, r.MarginRate, r.UpdatedAt, (r.Alerts || []).map(function (a) { return a.t; }).join(','), fold.kids || 0, fold.open ? 1 : 0, fold.kid ? 1 : 0, isAdmin ? 1 : 0, fold.kept ? 1 : 0].join('\u0001');
       var row = rowCache_[rk];
       if (!row || row._sig !== sig) {
         row = document.createElement('tr');
@@ -4138,6 +4141,12 @@
         var nameTd = cell('rt-name');
         nameTd.appendChild(open);
         alertChips_(r, !isAdmin).forEach(function (s) { nameTd.appendChild(document.createTextNode(' ')); nameTd.appendChild(s); });
+        if (fold.kept) {
+          var ks = document.createElement('span');
+          ks.className = 'achip a-fixed'; ks.textContent = '✎ いま直した1件';
+          ks.title = '探す字か区分には当たりませんが、直したばかりなので残しています。探す字か区分を変えると、いつもの絞り込みに戻ります。';
+          nameTd.appendChild(document.createTextNode(' ')); nameTd.appendChild(ks);
+        }
         if (fold.kids) {
           var fb = document.createElement('button');
           fb.type = 'button'; fb.className = 'rt-fold'; fb.dataset.fold = rk;
@@ -4173,7 +4182,9 @@
     var renderJob_ = 0;
     function renderRecipeGrid() {
       var unchecked = uncheckedSet_();
-      var list = listView_(allRecipes, { category: activeCategory, terms: searchTerms_, unchecked: unchecked, sort: activeSort }, recipeInfo_);
+      var list = listView_(allRecipes, { category: activeCategory, terms: searchTerms_, unchecked: unchecked, sort: activeSort, keep: keepRk_ }, recipeInfo_);
+      var kept = keepRk_ ? rkFind_(keepRk_) : null;   // 絞り込みに外れているのに残している間だけ、印を付ける
+      var keptOut = !!kept && ((activeCategory !== 'ALL' && String(kept.Category) !== activeCategory) || !!(searchTerms_ && searchTerms_.length && !SearchNorm.hit(recipeInfo_(kept, 'key'), searchTerms_)));
       var job = ++renderJob_;
       displayedCountEl.textContent = list.length;
       updateSortButtonsUI();
@@ -4192,11 +4203,12 @@
       //   探している間はたためない（当たった物は全部見せる）。新しい方が区分・探す字で外れていれば、古い版もその場所に出す
       var foldOn = !searchTerms_, inList = {}, kids = {}, seq = [];
       list.forEach(function (r) { inList[rkOf_(r)] = 1; });
-      if (foldOn) list.forEach(function (r) { if (r.Fold && inList[r.Fold]) (kids[r.Fold] = kids[r.Fold] || []).push(r); });
+      var under = function (r) { return foldOn && r.Fold && inList[r.Fold] && rkOf_(r) !== keepRk_; };   // いま直した1件はたたまない
+      list.forEach(function (r) { if (under(r)) (kids[r.Fold] = kids[r.Fold] || []).push(r); });
       list.forEach(function (r) {
-        if (foldOn && r.Fold && inList[r.Fold]) return;
+        if (under(r)) return;
         var k = kids[rkOf_(r)], open = !!foldOpen_[rkOf_(r)];
-        seq.push(rowFor_(r, unchecked, { kids: k ? k.length : 0, open: open }));
+        seq.push(rowFor_(r, unchecked, { kids: k ? k.length : 0, open: open, kept: keptOut && r === kept }));
         if (k && open) k.forEach(function (x) { seq.push(rowFor_(x, unchecked, { kid: true })); });
       });
       var rows = seq;
@@ -4265,6 +4277,7 @@
     /** 探す欄の字を受け取って絞り込む（空なら全部） */
     function setSearchQuery_(q) {
       q = String(q || '').trim();
+      if (q !== searchQuery) keepRk_ = '';   // 探す字を変えた＝いつもの絞り込みに戻す
       searchQuery = q;
       searchTerms_ = q ? (window.SearchNorm ? SearchNorm.terms(q) : null) : null;
       if (q && !window.SearchNorm) searchTerms_ = null;
@@ -4311,6 +4324,20 @@
       var row = rowCache_[String(rk)];
       if (!row || !row.isConnected) return;
       row.classList.remove('rt-flash'); void row.offsetWidth; row.classList.add('rt-flash');
+    }
+    /** 2026-12-22b: 情報を直して閉じたら、その1件を見える所に出して光らせる（並べ方で場所が動いても見失わない・1回だけ） */
+    function showKept_() {
+      if (!keepShow_) return;
+      keepShow_ = false;
+      var n = 0;
+      (function go() {
+        var row = keepRk_ ? rowCache_[keepRk_] : null;
+        if (!keepRk_) return;
+        if (!row || !row.isConnected) { if (n++ < 40) setTimeout(go, 25); return; }   // 表は少しずつ描く＝まだ入っていなければ待つ
+        var b = row.getBoundingClientRect();
+        if (b.top < 170 || b.bottom > window.innerHeight - 40) row.scrollIntoView({ block: 'center' });
+        flashRow_(keepRk_);
+      })();
     }
 
     /**
@@ -6950,6 +6977,7 @@
       document.getElementById('pdf-page-nav').style.display = 'none';
       document.getElementById('pdf-loading').style.display = 'none';
       pdfDoc = null;
+      showKept_();
     }
 
     // \u30b5\u30e0\u30cd\u30a4\u30eb\u753b\u50cf\u306e\u4e00\u62ec\u975e\u540c\u671f\u8aad\u307f\u8fbc\u307f \uff06 localStorage \u30ad\u30e3\u30c3\u30b7\u30e5
