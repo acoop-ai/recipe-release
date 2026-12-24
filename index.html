@@ -5,6 +5,12 @@
   <!-- 2026-12-08a（棚卸し B2）: 読み込んでよい先を決める。足すのは使っている所だけ（Google のログイン部品・窓口・pdf.js 4.10.38・Google Fonts）。印刷・別タブの PDF は blob -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src 'self' blob: https://accounts.google.com/gsi/; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>レシピの本棚 - 関東事業部</title>
+  <!-- home-icon -->
+  <link rel="icon" href="home/tab.svg?v=a808bed2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="home/icon-180.png?v=a808bed2">
+  <link rel="manifest" href="home/manifest.webmanifest?v=a808bed2">
+  <meta name="apple-mobile-web-app-title" content="レシピの本棚">
+  <!-- /home-icon -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
     // \u753b\u9762\u4e0a\u306bJavaScript\u30a8\u30e9\u30fc\u3092\u5f37\u5236\u8868\u793a\u3057\u3001\u30a8\u30e9\u30fc\u884c\u306e\u30bd\u30fc\u30b9\u30b3\u30fc\u30c9\u3092\u81ea\u52d5\u53d6\u5f97\u3057\u3066\u8868\u793a\u3059\u308b\u9ad8\u5ea6\u30c7\u30d0\u30c3\u30b0\u6a5f\u69cb
@@ -37,8 +43,8 @@
   <!-- Google Fonts (Outfit & Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="mitsubachi.css?v=0.4.1">
-  <script src="mitsubachi.js?v=0.4.1" defer></script>
+  <link rel="stylesheet" href="mitsubachi.css?v=0.5.0">
+  <script src="mitsubachi.js?v=0.5.0" defer></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
   
   <style>
@@ -976,7 +982,7 @@
   #guide .gshot-frame:not(.ok) img, #guide .gshot-frame:not(.ok) .gmark, #guide .gshot-frame:not(.ok) .gbox{visibility:hidden;}
   #guide .gshot-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;}
   #guide .gshot-frame.ok .gshot-wait{display:none;}
-  #guide .gload{min-height:240px;}
+  #guide .gload{min-height:240px;overflow:auto;}   /* 12-24a: 本文（.gbody）と同じ「送る枠」にする＝待ちのハチの部品が、窓の本文の真ん中に寄せる（送る枠でないと窓の左上に出る） */
   #guide .gbox{position:absolute;border:2px solid rgba(234,88,12,.85);border-radius:6px;pointer-events:none;}
   #guide .gnum{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#ea580c;color:#fff;font-size:12px;font-weight:800;line-height:1;flex:none;}
   #guide .gmark{position:absolute;box-shadow:0 0 0 2px #fff;cursor:pointer;}
@@ -1010,7 +1016,7 @@
   #guide .gkinds .k1{border-color:#64748b;} #guide .gkinds .k2{border-color:#0f766e;} #guide .gkinds .k3{border-color:#ea580c;}
   @media (max-width:760px){ #guide .gkinds{grid-template-columns:1fr;} }
   @media (max-width:760px){
-    #guide{padding:6px;} #guide .gcard{max-height:96vh;}
+    #guide{padding:6px;} #guide .gcard{max-height:96vh;} #guide .gload .mb-wtxt{min-width:0;}   /* 12-24a: 幅 375 で、待ちの字がカードの枠を出ない */
     #guide .gwrap{flex-direction:column;}
     #guide .gnav{width:auto;max-height:132px;border-right:none;border-bottom:1px solid var(--border-color);display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;}
     #guide .gnav a{border-left:none;border-radius:999px;padding:4px 10px;background:var(--bg-secondary);border:1px solid var(--border-color);}
@@ -1505,7 +1511,7 @@
           <span id="recipe-count-badge">読込中...</span>
         </div>
         <!-- 画面と窓口（GAS）の版（連絡するときに添える字）。窓口の版は、ログインしたあとの返事で分かる -->
-        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-22c ／ 窓口 <span id="api-build">（確認中）</span></div>
+        <div class="main-ver lside-ver" title="画面と窓口（GAS）の版。窓口の版は、ログインしたあとの返事で分かります">build recipe-web-2026-12-24a ／ 窓口 <span id="api-build">（確認中）</span></div>
       </aside>
 
       <div class="lmain">
@@ -1980,7 +1986,7 @@
 
   <!-- 探す欄の共通の部品（全部の資料・システムの標準。字の直し方だけで、データは無い。写しの元は weather_pos_analysis/tools/report_base/search_norm.js）。
        🔴 下のアプリの本体より先に読む（後ろに置くと、本体が SearchNorm を見つけられず、ゆれを吸収しない探し方に静かに落ちる） -->
-  <script src="search-norm.js?v=recipe-web-2026-12-22c"></script>
+  <script src="search-norm.js?v=recipe-web-2026-12-24a"></script>
 
   <!-- =========================================================
        5. クライアントサイド アプリケーション・ロジック (JavaScript)
